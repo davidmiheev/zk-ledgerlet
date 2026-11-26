@@ -1,0 +1,146 @@
+use ed25519_dalek::{Signer, SigningKey};
+use ledgerlet::{batch_digest, Account, Block, LedgerState, Transaction};
+use sp1_sdk::prelude::*;
+use sp1_sdk::{ProverClient, SP1PublicValues};
+use std::env;
+
+const ELF: Elf = include_elf!("ledgerlet-program");
+
+fn signing_key(byte: u8) -> SigningKey {
+    SigningKey::from_bytes(&[byte; 32])
+}
+
+fn signed_transfer(from: &SigningKey, to: &SigningKey, amount: u64, nonce: u64) -> Transaction {
+    let mut transaction = Transaction {
+        from: from.verifying_key().to_bytes(),
+        to: to.verifying_key().to_bytes(),
+        amount,
+        nonce,
+        signature: [0; 64],
+    };
+    transaction.signature = from.sign(&transaction.signing_bytes()).to_bytes();
+    transaction
+}
+
+fn fixture() -> (LedgerState, Vec<Block>) {
+    let alice = signing_key(1);
+    let bob = signing_key(2);
+    let carol = signing_key(3);
+
+    let mut initial_state = LedgerState::default();
+    initial_state.accounts.insert(
+        alice.verifying_key().to_bytes(),
+        Account::new(alice.verifying_key().to_bytes(), 100),
+    );
+
+    let first = Block::new([0; 32], 1, 1, vec![signed_transfer(&alice, &bob, 30, 1)]);
+    let second = Block::new(
+        first.hash(),
+        2,
+        2,
+        vec![
+            signed_transfer(&alice, &carol, 10, 2),
+            signed_transfer(&bob, &carol, 5, 1),
+        ],
+    );
+
+    (initial_state, vec![first, second])
+}
+
+fn expected_final_state(initial_state: &LedgerState, blocks: &[Block]) -> LedgerState {
+    let mut state = initial_state.clone();
+    for block in blocks {
+        state = state
+            .apply_block(block)
+            .expect("fixture batch must be valid");
+    }
+    state
+}
+
+fn write_stdin(initial_state: &LedgerState, blocks: &[Block]) -> SP1Stdin {
+    let mut stdin = SP1Stdin::new();
+    stdin.write(initial_state);
+    stdin.write(&blocks.to_vec());
+    stdin
+}
+
+fn check_public_values(
+    public_values: &mut SP1PublicValues,
+    initial_state: &LedgerState,
+    expected_final_state: &LedgerState,
+    expected_batch_digest: &[u8; 32],
+) {
+    let committed_initial = public_values.read::<LedgerState>();
+    let committed_final = public_values.read::<LedgerState>();
+    let committed_batch_digest = public_values.read::<[u8; 32]>();
+
+    assert_eq!(&committed_initial, initial_state);
+    assert_eq!(&committed_final, expected_final_state);
+    assert_eq!(&committed_batch_digest, expected_batch_digest);
+}
+
+#[tokio::main]
+async fn main() {
+    sp1_sdk::utils::setup_logger();
+
+    let mode = env::args().nth(1).unwrap_or_else(|| "execute".to_string());
+    let (initial_state, mut blocks) = fixture();
+    if mode == "invalid" {
+        blocks[0].transactions[0].amount += 1;
+        blocks[0] = Block::new(
+            blocks[0].header.parent_hash,
+            blocks[0].header.height,
+            blocks[0].header.timestamp,
+            blocks[0].transactions.clone(),
+        );
+    }
+
+    let stdin = write_stdin(&initial_state, &blocks);
+    let client = ProverClient::from_env().await;
+
+    if mode == "invalid" {
+        match client.execute(ELF, stdin).await {
+            Ok(_) => panic!("tampered batch unexpectedly executed"),
+            Err(error) => println!("tampered batch rejected during execution: {error}"),
+        }
+        return;
+    }
+
+    let expected_final_state = expected_final_state(&initial_state, &blocks);
+    let expected_batch_digest = batch_digest(&blocks);
+
+    match mode.as_str() {
+        "execute" => {
+            let (mut public_values, report) = client.execute(ELF, stdin).await.unwrap();
+            check_public_values(
+                &mut public_values,
+                &initial_state,
+                &expected_final_state,
+                &expected_batch_digest,
+            );
+            println!(
+                "executed valid batch with {} cycles; batch digest 0x{}",
+                report.total_instruction_count(),
+                hex::encode(expected_batch_digest)
+            );
+        }
+        "prove" => {
+            let pk = client.setup(ELF).await.unwrap();
+            let mut proof = client.prove(&pk, stdin).core().await.unwrap();
+            check_public_values(
+                &mut proof.public_values,
+                &initial_state,
+                &expected_final_state,
+                &expected_batch_digest,
+            );
+            client
+                .verify(&proof, pk.verifying_key(), None)
+                .expect("proof verification failed");
+            println!("generated and verified proof for valid batch");
+        }
+        other => {
+            eprintln!("unknown mode {other:?}; expected execute, prove, or invalid");
+            std::process::exit(2);
+        }
+    }
+}

@@ -1,0 +1,16 @@
+[package]
+name = "ledgerlet-script"
+version.workspace = true
+edition.workspace = true
+default-run = "ledgerlet-script"
+publish = false
+
+[dependencies]
+ed25519-dalek.workspace = true
+hex.workspace = true
+ledgerlet.workspace = true
+sp1-sdk.workspace = true
+tokio.workspace = true
+
+[build-dependencies]
+sp1-build.workspace = true

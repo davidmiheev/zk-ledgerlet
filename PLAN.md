@@ -8,8 +8,8 @@ Move the toy chain's state transition into a no_std guest program on SP1 or RISC
 
 ## Milestones
 
-- [ ] Extract `ledgerlet`'s state transition function into a no_std crate that both the host and the guest use.
-- [ ] Choose SP1 or RISC Zero and set up the guest and host crates.
+- [x] Extract `ledgerlet`'s state transition function into a no_std crate that both the host and the guest use.
+- [x] Choose SP1 or RISC Zero and set up the guest and host crates.
 - [ ] Run the guest in execution mode only and record the cycle count for a batch of blocks.
 - [ ] Generate a proof for the batch.
 - [ ] Verify the proof with a Rust verifier.
