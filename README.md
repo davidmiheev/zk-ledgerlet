@@ -41,12 +41,13 @@ The verifier accepts the proof for a valid batch and rejects it after one transa
 After installing the SP1 toolchain with `sp1up`:
 
 ```sh
-cargo run -p ledgerlet-script -- execute
-cargo run -p ledgerlet-script -- invalid
-cargo run -p ledgerlet-script -- prove
+cargo run --release -p ledgerlet-script -- execute
+cargo run --release -p ledgerlet-script -- invalid
+cargo run --release -p ledgerlet-script -- prove
+cargo run --release -p ledgerlet-script -- invalid-proof
 ```
 
-`execute` runs the guest without generating a proof and prints the cycle count. `invalid` checks that a tampered transaction makes the guest reject the batch. `prove` generates and verifies a local Rust proof.
+`execute` runs the guest without generating a proof and prints the cycle count. `invalid` checks that a tampered transaction makes the guest reject the batch. `prove` generates and verifies a local Rust proof. `invalid-proof` checks that verification rejects a proof of the tampered batch.
 
 ## Plan
 

@@ -85,7 +85,7 @@ async fn main() {
 
     let mode = env::args().nth(1).unwrap_or_else(|| "execute".to_string());
     let (initial_state, mut blocks) = fixture();
-    if mode == "invalid" {
+    if mode == "invalid" || mode == "invalid-proof" {
         blocks[0].transactions[0].amount += 1;
         blocks[0] = Block::new(
             blocks[0].header.parent_hash,
@@ -98,10 +98,26 @@ async fn main() {
     let stdin = write_stdin(&initial_state, &blocks);
     let client = ProverClient::from_env().await;
 
-    if mode == "invalid" {
-        match client.execute(ELF, stdin).await {
-            Ok(_) => panic!("tampered batch unexpectedly executed"),
-            Err(error) => println!("tampered batch rejected during execution: {error}"),
+    if mode == "invalid" || mode == "invalid-proof" {
+        if mode == "invalid" {
+            let (_, report) = client.execute(ELF, stdin).await.unwrap();
+            if report.exit_code == 0 {
+                panic!("tampered batch unexpectedly executed successfully");
+            }
+            println!(
+                "tampered batch rejected with guest exit code {} after {} cycles",
+                report.exit_code,
+                report.total_instruction_count()
+            );
+        } else {
+            let pk = client.setup(ELF).await.unwrap();
+            let proof = client.prove(&pk, stdin).core().await.unwrap();
+            match client.verify(&proof, pk.verifying_key(), None) {
+                Ok(_) => panic!("tampered batch proof unexpectedly verified"),
+                Err(error) => {
+                    println!("tampered batch proof rejected during verification: {error}")
+                }
+            }
         }
         return;
     }
@@ -112,6 +128,7 @@ async fn main() {
     match mode.as_str() {
         "execute" => {
             let (mut public_values, report) = client.execute(ELF, stdin).await.unwrap();
+            assert_eq!(report.exit_code, 0, "valid batch panicked in guest");
             check_public_values(
                 &mut public_values,
                 &initial_state,
@@ -139,7 +156,7 @@ async fn main() {
             println!("generated and verified proof for valid batch");
         }
         other => {
-            eprintln!("unknown mode {other:?}; expected execute, prove, or invalid");
+            eprintln!("unknown mode {other:?}; expected execute, prove, invalid, or invalid-proof");
             std::process::exit(2);
         }
     }
