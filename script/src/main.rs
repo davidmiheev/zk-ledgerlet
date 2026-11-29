@@ -96,7 +96,7 @@ async fn main() {
     }
 
     let stdin = write_stdin(&initial_state, &blocks);
-    let client = ProverClient::from_env().await;
+    let client = ProverClient::builder().cpu().build().await;
 
     if mode == "invalid" || mode == "invalid-proof" {
         if mode == "invalid" {
