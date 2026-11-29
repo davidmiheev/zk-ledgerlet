@@ -5,6 +5,8 @@ use sp1_sdk::{ProverClient, SP1PublicValues, SP1VerificationError};
 use std::env;
 
 const ELF: Elf = include_elf!("ledgerlet-program");
+const EXIT_INVALID_CHAIN: u32 = 2;
+const EXIT_INVALID_TRANSITION: u32 = 3;
 
 fn signing_key(byte: u8) -> SigningKey {
     SigningKey::from_bytes(&[byte; 32])
@@ -137,13 +139,21 @@ async fn main() {
     let client = ProverClient::builder().cpu().build().await;
 
     if invalid_transaction || invalid_chain {
+        let expected_exit_code = if invalid_chain {
+            EXIT_INVALID_CHAIN
+        } else {
+            EXIT_INVALID_TRANSITION
+        };
         if mode == "invalid" || mode == "invalid-chain" {
             let (_, report) = client.execute(ELF, stdin).await.unwrap();
-            if report.exit_code == 0 {
-                panic!("tampered batch unexpectedly executed successfully");
+            if report.exit_code != u64::from(expected_exit_code) {
+                panic!(
+                    "tampered batch failed with exit code {}, expected {expected_exit_code}",
+                    report.exit_code
+                );
             }
             println!(
-                "tampered batch rejected with guest exit code {} after {} cycles",
+                "tampered batch rejected with expected guest exit code {} after {} cycles",
                 report.exit_code,
                 report.total_instruction_count()
             );
@@ -152,8 +162,10 @@ async fn main() {
             let proof = client.prove(&pk, stdin).core().await.unwrap();
             match client.verify(&proof, pk.verifying_key(), None) {
                 Ok(_) => panic!("tampered batch proof unexpectedly verified"),
-                Err(SP1VerificationError::UnexpectedExitCode(1)) => {
-                    println!("tampered batch proof rejected with guest exit code 1")
+                Err(SP1VerificationError::UnexpectedExitCode(code))
+                    if code == expected_exit_code =>
+                {
+                    println!("tampered batch proof rejected with expected guest exit code {code}")
                 }
                 Err(error) => panic!("tampered batch failed for an unexpected reason: {error}"),
             }

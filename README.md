@@ -36,6 +36,18 @@ The verifier accepts the proof for a valid batch and rejects it after one transa
 - Depends on the state transition in `ledgerlet` (https://github.com/davidmiheev/ledgerlet).
 - Use testnet funds only for any on-chain verification.
 
+## Proof encoding
+
+The guest input is serialized in this order: initial `LedgerState`, initial `ChainTip`, then `Vec<Block>`. Its public values are serialized in this order:
+
+1. initial `LedgerState`
+2. initial `ChainTip`
+3. final `LedgerState`
+4. final `ChainTip`
+5. batch digest as `[u8; 32]`
+
+Failure exit codes are `2` for invalid chain linkage and `3` for an invalid ledger state transition; unexpected guest panics remain exit code `1`.
+
 ## Run
 
 After installing the SP1 toolchain with `sp1up`:
