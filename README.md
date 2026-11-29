@@ -46,7 +46,7 @@ The guest input is serialized in this order: initial `LedgerState`, initial `Cha
 4. final `ChainTip`
 5. batch digest as `[u8; 32]`
 
-Failure exit codes are `2` for invalid chain linkage and `3` for an invalid ledger state transition; unexpected guest panics remain exit code `1`.
+Failure exit codes are `2` for invalid chain linkage and `4` for an invalid ledger state transition. Exit code `1` is reserved for unexpected guest panics, and `3` is reserved by SP1 for invalid prover hints.
 
 ## Run
 

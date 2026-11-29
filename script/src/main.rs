@@ -6,7 +6,7 @@ use std::env;
 
 const ELF: Elf = include_elf!("ledgerlet-program");
 const EXIT_INVALID_CHAIN: u32 = 2;
-const EXIT_INVALID_TRANSITION: u32 = 3;
+const EXIT_INVALID_TRANSITION: u32 = 4;
 
 fn signing_key(byte: u8) -> SigningKey {
     SigningKey::from_bytes(&[byte; 32])

@@ -6,7 +6,7 @@ use sp1_zkvm::syscalls::syscall_halt;
 sp1_zkvm::entrypoint!(main);
 
 const EXIT_INVALID_CHAIN: u8 = 2;
-const EXIT_INVALID_TRANSITION: u8 = 3;
+const EXIT_INVALID_TRANSITION: u8 = 4;
 
 pub fn main() {
     let initial_state = sp1_zkvm::io::read::<LedgerState>();
