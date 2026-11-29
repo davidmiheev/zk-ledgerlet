@@ -9,7 +9,7 @@ edition = "2021"
 [workspace.dependencies]
 ed25519-dalek = "2"
 hex = "0.4"
-ledgerlet = { git = "https://github.com/davidmiheev/ledgerlet", branch = "devin/1795722000-state-transition-core" }
+ledgerlet = { git = "https://github.com/davidmiheev/ledgerlet", rev = "8702475a2625e951366f61bb71a86acd2907f312" }
 sp1-build = "6.10.0"
 sp1-sdk = { version = "6.10.0", default-features = false }
 sp1-zkvm = "6.10.0"
