@@ -42,4 +42,5 @@ The SP1 docs and the proving races tracked on ethproofs.org.
 Write down what surprised you, what broke and what you would change.
 
 - 2026-11-26: the two-block/three-transaction fixture executes in 395,045 SP1 cycles. Use `cargo run --release`; debug-mode host execution is dramatically slower.
-- 2026-11-26: valid core proof generation and Rust verification succeeded in about 52 seconds on this VM; the prover process peaked around 11 GiB RSS. A proof for a batch with one amount changed was rejected with `Unexpected exit code: 1`.
+- 2026-11-26: valid core proof generation and Rust verification succeeded in about 56 seconds on this VM; the prover process peaked around 11 GiB RSS. A proof for a batch with one amount changed was rejected with `Unexpected exit code: 1`.
+- 2026-11-30: chain validation rejects a broken parent link after 50,927 execution cycles, and verification rejects its proof with `Unexpected exit code: 1`. The transaction-tampered batch still rejects after 130,661 cycles.
