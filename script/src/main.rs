@@ -47,13 +47,36 @@ fn fixture() -> (LedgerState, Vec<Block>) {
     (initial_state, vec![first, second])
 }
 
-fn expected_final_state(initial_state: &LedgerState, blocks: &[Block]) -> LedgerState {
-    let mut state = initial_state.clone();
-    for block in blocks {
-        state = state
-            .apply_block(block)
-            .expect("fixture batch must be valid");
-    }
+fn expected_final_state() -> LedgerState {
+    let alice = signing_key(1).verifying_key().to_bytes();
+    let bob = signing_key(2).verifying_key().to_bytes();
+    let carol = signing_key(3).verifying_key().to_bytes();
+
+    let mut state = LedgerState::default();
+    state.accounts.insert(
+        alice,
+        Account {
+            public_key: alice,
+            balance: 60,
+            nonce: 2,
+        },
+    );
+    state.accounts.insert(
+        bob,
+        Account {
+            public_key: bob,
+            balance: 25,
+            nonce: 1,
+        },
+    );
+    state.accounts.insert(
+        carol,
+        Account {
+            public_key: carol,
+            balance: 15,
+            nonce: 0,
+        },
+    );
     state
 }
 
@@ -123,7 +146,7 @@ async fn main() {
         return;
     }
 
-    let expected_final_state = expected_final_state(&initial_state, &blocks);
+    let expected_final_state = expected_final_state();
     let expected_batch_digest = batch_digest(&blocks);
 
     match mode.as_str() {
