@@ -1,5 +1,5 @@
 use ed25519_dalek::{Signer, SigningKey};
-use ledgerlet::{batch_digest, Account, Block, LedgerState, Transaction};
+use ledgerlet::{batch_digest, Account, Block, ChainTip, LedgerState, Transaction};
 use sp1_sdk::prelude::*;
 use sp1_sdk::{ProverClient, SP1PublicValues, SP1VerificationError};
 use std::env;
@@ -80,9 +80,10 @@ fn expected_final_state() -> LedgerState {
     state
 }
 
-fn write_stdin(initial_state: &LedgerState, blocks: &[Block]) -> SP1Stdin {
+fn write_stdin(initial_state: &LedgerState, initial_tip: &ChainTip, blocks: &[Block]) -> SP1Stdin {
     let mut stdin = SP1Stdin::new();
     stdin.write(initial_state);
+    stdin.write(initial_tip);
     stdin.write(&blocks.to_vec());
     stdin
 }
@@ -90,15 +91,21 @@ fn write_stdin(initial_state: &LedgerState, blocks: &[Block]) -> SP1Stdin {
 fn check_public_values(
     public_values: &mut SP1PublicValues,
     initial_state: &LedgerState,
+    initial_tip: &ChainTip,
     expected_final_state: &LedgerState,
+    expected_final_tip: &ChainTip,
     expected_batch_digest: &[u8; 32],
 ) {
-    let committed_initial = public_values.read::<LedgerState>();
-    let committed_final = public_values.read::<LedgerState>();
+    let committed_initial_state = public_values.read::<LedgerState>();
+    let committed_initial_tip = public_values.read::<ChainTip>();
+    let committed_final_state = public_values.read::<LedgerState>();
+    let committed_final_tip = public_values.read::<ChainTip>();
     let committed_batch_digest = public_values.read::<[u8; 32]>();
 
-    assert_eq!(&committed_initial, initial_state);
-    assert_eq!(&committed_final, expected_final_state);
+    assert_eq!(&committed_initial_state, initial_state);
+    assert_eq!(&committed_initial_tip, initial_tip);
+    assert_eq!(&committed_final_state, expected_final_state);
+    assert_eq!(&committed_final_tip, expected_final_tip);
     assert_eq!(&committed_batch_digest, expected_batch_digest);
 }
 
@@ -108,7 +115,11 @@ async fn main() {
 
     let mode = env::args().nth(1).unwrap_or_else(|| "execute".to_string());
     let (initial_state, mut blocks) = fixture();
-    if mode == "invalid" || mode == "invalid-proof" {
+    let initial_tip = ChainTip::empty();
+    let invalid_transaction = mode == "invalid" || mode == "invalid-proof";
+    let invalid_chain = mode == "invalid-chain" || mode == "invalid-chain-proof";
+
+    if invalid_transaction {
         blocks[0].transactions[0].amount += 1;
         blocks[0] = Block::new(
             blocks[0].header.parent_hash,
@@ -116,13 +127,17 @@ async fn main() {
             blocks[0].header.timestamp,
             blocks[0].transactions.clone(),
         );
+        blocks[1].header.parent_hash = blocks[0].hash();
+    }
+    if invalid_chain {
+        blocks[1].header.parent_hash = [9; 32];
     }
 
-    let stdin = write_stdin(&initial_state, &blocks);
+    let stdin = write_stdin(&initial_state, &initial_tip, &blocks);
     let client = ProverClient::builder().cpu().build().await;
 
-    if mode == "invalid" || mode == "invalid-proof" {
-        if mode == "invalid" {
+    if invalid_transaction || invalid_chain {
+        if mode == "invalid" || mode == "invalid-chain" {
             let (_, report) = client.execute(ELF, stdin).await.unwrap();
             if report.exit_code == 0 {
                 panic!("tampered batch unexpectedly executed successfully");
@@ -147,6 +162,10 @@ async fn main() {
     }
 
     let expected_final_state = expected_final_state();
+    let expected_final_tip = ChainTip {
+        block_hash: blocks.last().expect("fixture has blocks").hash(),
+        height: 2,
+    };
     let expected_batch_digest = batch_digest(&blocks);
 
     match mode.as_str() {
@@ -156,7 +175,9 @@ async fn main() {
             check_public_values(
                 &mut public_values,
                 &initial_state,
+                &initial_tip,
                 &expected_final_state,
+                &expected_final_tip,
                 &expected_batch_digest,
             );
             println!(
@@ -171,7 +192,9 @@ async fn main() {
             check_public_values(
                 &mut proof.public_values,
                 &initial_state,
+                &initial_tip,
                 &expected_final_state,
+                &expected_final_tip,
                 &expected_batch_digest,
             );
             client
@@ -180,7 +203,9 @@ async fn main() {
             println!("generated and verified proof for valid batch");
         }
         other => {
-            eprintln!("unknown mode {other:?}; expected execute, prove, invalid, or invalid-proof");
+            eprintln!(
+                "unknown mode {other:?}; expected execute, prove, invalid, invalid-proof, invalid-chain, or invalid-chain-proof"
+            );
             std::process::exit(2);
         }
     }
