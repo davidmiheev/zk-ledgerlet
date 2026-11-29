@@ -1,7 +1,7 @@
 use ed25519_dalek::{Signer, SigningKey};
 use ledgerlet::{batch_digest, Account, Block, LedgerState, Transaction};
 use sp1_sdk::prelude::*;
-use sp1_sdk::{ProverClient, SP1PublicValues};
+use sp1_sdk::{ProverClient, SP1PublicValues, SP1VerificationError};
 use std::env;
 
 const ELF: Elf = include_elf!("ledgerlet-program");
@@ -114,9 +114,10 @@ async fn main() {
             let proof = client.prove(&pk, stdin).core().await.unwrap();
             match client.verify(&proof, pk.verifying_key(), None) {
                 Ok(_) => panic!("tampered batch proof unexpectedly verified"),
-                Err(error) => {
-                    println!("tampered batch proof rejected during verification: {error}")
+                Err(SP1VerificationError::UnexpectedExitCode(1)) => {
+                    println!("tampered batch proof rejected with guest exit code 1")
                 }
+                Err(error) => panic!("tampered batch failed for an unexpected reason: {error}"),
             }
         }
         return;
