@@ -1815,7 +1815,7 @@ dependencies = [
 [[package]]
 name = "ledgerlet"
 version = "0.1.0"
-source = "git+https://github.com/davidmiheev/ledgerlet?branch=devin%2F1795722000-state-transition-core#37af720e8e7b9ebc711e9775ca571fa30b6dd55f"
+source = "git+https://github.com/davidmiheev/ledgerlet?branch=devin%2F1795722000-state-transition-core#53d2bfef225a76d2d3ba5e37bc731e1bb006065e"
 dependencies = [
  "ed25519-dalek",
  "serde",
