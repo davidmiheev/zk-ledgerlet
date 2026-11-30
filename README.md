@@ -9,7 +9,7 @@ Part of a set of small Rust projects for learning how web3 works from the inside
 | Area | Proofs |
 | Effort | 2 weekends |
 | Route | Shortest route (core mechanisms) |
-| Status | Not started |
+| Status | In progress |
 
 ## What you build
 
@@ -35,6 +35,33 @@ The verifier accepts the proof for a valid batch and rejects it after one transa
 
 - Depends on the state transition in `ledgerlet` (https://github.com/davidmiheev/ledgerlet).
 - Use testnet funds only for any on-chain verification.
+
+## Proof encoding
+
+The guest input is serialized in this order: initial `LedgerState`, initial `ChainTip`, then `Vec<Block>`. Its public values are serialized in this order:
+
+1. initial `LedgerState`
+2. initial `ChainTip`
+3. final `LedgerState`
+4. final `ChainTip`
+5. batch digest as `[u8; 32]`
+
+Failure exit codes are `2` for invalid chain linkage and `4` for an invalid ledger state transition. Exit code `1` is reserved for unexpected guest panics, and `3` is reserved by SP1 for invalid prover hints.
+
+## Run
+
+After installing the SP1 toolchain with `sp1up`:
+
+```sh
+cargo run --release -p ledgerlet-script -- execute
+cargo run --release -p ledgerlet-script -- invalid
+cargo run --release -p ledgerlet-script -- prove
+cargo run --release -p ledgerlet-script -- invalid-proof
+cargo run --release -p ledgerlet-script -- invalid-chain
+cargo run --release -p ledgerlet-script -- invalid-chain-proof
+```
+
+`execute` runs the guest without generating a proof and prints the cycle count. `invalid` checks that a tampered transaction makes the guest reject the batch. `prove` generates and verifies a local Rust proof. `invalid-proof` checks that verification rejects a proof of the tampered batch. `invalid-chain` and `invalid-chain-proof` do the same checks after breaking the second block's parent link.
 
 ## Plan
 

@@ -1,0 +1,20 @@
+[workspace]
+members = ["program", "script"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+ed25519-dalek = "2"
+hex = "0.4"
+ledgerlet = { git = "https://github.com/davidmiheev/ledgerlet", rev = "8702475a2625e951366f61bb71a86acd2907f312" }
+sp1-build = "6.10.0"
+sp1-sdk = { version = "6.10.0", default-features = false }
+sp1-zkvm = "6.10.0"
+tokio = { version = "1", features = ["full"] }
+
+[patch.crates-io]
+curve25519-dalek = { git = "https://github.com/sp1-patches/curve25519-dalek", tag = "patch-4.1.3-sp1-6.10.0-r1" }
+sha2-v0-10-8 = { git = "https://github.com/sp1-patches/RustCrypto-hashes", package = "sha2", tag = "patch-sha2-0.10.8-sp1-6.10.0" }
